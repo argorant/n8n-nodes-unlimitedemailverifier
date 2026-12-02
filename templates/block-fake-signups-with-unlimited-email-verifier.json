@@ -1,0 +1,463 @@
+{
+  "name": "Block fake and disposable signups at the door with Unlimited Email Verifier",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "signup-check",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "570976a3-f353-5c54-82cb-a4f78ef2cd3a",
+      "name": "When a Signup Comes In",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "a59781d6-4ba2-5a4b-9ea0-a75f659b7a67"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $json.body ?? {};\nreturn [{ json: { email: String(b.email ?? '').trim().toLowerCase(), name: String(b.name ?? ''), source: String(b.source ?? 'signup') } }];"
+      },
+      "id": "4bf89627-92ce-59ab-b5c6-b24aa0ab6498",
+      "name": "Read the Signup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e3804e91-197e-5839-9e90-a50f953ffc3e",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4aa62029-2f96-500f-89cd-3f2e5605af80",
+      "name": "Looks Like an Email",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "verify",
+        "email": "={{ $json.email }}"
+      },
+      "id": "7f2d3932-8fea-5a36-a20d-9f10d6dafcf0",
+      "name": "Verify the Signup Email",
+      "type": "n8n-nodes-unlimitedemailverifier.unlimitedEmailVerifier",
+      "typeVersion": 1,
+      "position": [
+        720,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// valid: allow. disposable or invalid: block. catch-all, role and unknown: allow but review.\nconst r = $json;\nlet decision = 'review';\nif (r.status === 'valid' && !r.disposable) decision = 'allow';\nif (r.status === 'invalid' || r.disposable) decision = 'block';\nreturn [{ json: { email: r.email, decision, status: r.status, sub_status: r.sub_status } }];"
+      },
+      "id": "9c5f5e29-28d3-5738-b8b1-ac9be1f5f986",
+      "name": "Decide Allow, Review or Block",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "fd50331c-3b20-5f8f-bbe2-9274a4b0aa69",
+      "name": "Answer the App",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "510cc174-52d5-5015-ae2b-0e50a736ab37",
+              "leftValue": "={{ $json.decision }}",
+              "rightValue": "block",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8cc4039f-e315-526a-8e64-a2974a84d408",
+      "name": "Was It Blocked",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email": "={{ $json.email }}",
+            "status": "={{ $json.status }}",
+            "sub_status": "={{ $json.sub_status }}",
+            "blocked_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sub_status",
+              "displayName": "sub_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "blocked_at",
+              "displayName": "blocked_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "75fe7ebb-6134-54a8-8531-827ac280de17",
+      "name": "Log the Blocked Signup",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        -100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "abe515f5-ac19-5039-bb23-61a37b15180d",
+      "name": "Nothing More to Do for Allowed Signups",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ email: $json.email, decision: \"block\", status: \"invalid\", sub_status: \"bad_syntax\" }) }}",
+        "options": {}
+      },
+      "id": "27d389e3-d88a-5e54-90d0-36612b91912a",
+      "name": "Answer That It Is Not an Email",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ email: $('Read the Signup').item.json.email, decision: 'review', status: 'unknown', sub_status: 'no_answer' }) }}",
+        "options": {}
+      },
+      "id": "df920f63-d5f3-5ae0-b285-14cfd1d635ad",
+      "name": "Answer Review While the Check Cannot Run",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "=Signup check failed for {{ $('Read the Signup').item.json.email }}: {{ $json.error }}. The signup was allowed for review.",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "869cb98d-1e37-5dcb-a398-d4a72d4bb299",
+      "name": "Alert That the Signup Check Failed",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1200,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# Block fake signups at the door\n\nYour signup form asks this workflow before it creates an account. Unlimited Email Verifier checks the address and the app gets allow, review or block back.\n\n### Who it is for\nSaaS and community teams whose free trials or lead magnets attract throwaway and mistyped addresses.\n\n### How it works\n1. POST {\"email\": \"maya.chen@amazon.com\"} to the webhook URL.\n2. Unlimited Email Verifier verifies the address.\n3. The app gets back {\"decision\": \"allow\" | \"review\" | \"block\", \"status\", \"sub_status\"}.\n4. Blocked signups are logged in Google Sheets.\n\n### Set up\n1. Unlimited Email Verifier credential.\n2. Google Sheets credential and a sheet with email, status, sub_status, blocked_at.\n3. Slack credential and channel.\n4. Activate and call the production webhook URL from your signup handler.\n\n### Change it\nThe rules sit in one Code node. Block catch-all domains too, or only flag role addresses.\n\n### Community node\nThis template uses the community node **n8n-nodes-unlimitedemailverifier** (1.0.0, [npm](https://www.npmjs.com/package/n8n-nodes-unlimitedemailverifier)). On n8n Cloud and self-hosted n8n, open the nodes panel, search Unlimited Email Verifier and install it. Create a Unlimited Email Verifier API credential with a key from app.unlimitedemailverifier.com/api-keys.\n\n### About Unlimited Email Verifier\nUnlimited Email Verifier checks email addresses. Every plan is unlimited; plans differ only in speed, so checking again never costs extra. Each address comes back valid, invalid, risky or unknown with a one-word reason (sub_status) such as catch_all, role_account or mailbox_not_found.",
+        "height": 800,
+        "width": 640,
+        "color": 4
+      },
+      "id": "8c61ded6-c9b5-5576-9524-4737544f785d",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Check\n\nYour app posts {\"email\": \"...\"} to the webhook. Malformed addresses are refused at once; the rest are verified by Unlimited Email Verifier.",
+        "height": 306,
+        "width": 940,
+        "color": 7
+      },
+      "id": "023fafcb-129e-5f2c-8fdd-e5e275190788",
+      "name": "Note 1: 1. Check",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -136
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Decide and answer\n\nValid means allow, invalid or disposable means block, anything else means allow with a review flag. The app gets the decision as JSON; blocked signups are logged.",
+        "height": 530,
+        "width": 940,
+        "color": 5
+      },
+      "id": "35c56c36-9639-5dd6-a1b0-081246ec50dc",
+      "name": "Note 2: 2. Decide and answer",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Fail open\n\nIf Unlimited Email Verifier cannot be reached, the signup is never blocked. The app gets review and Slack is told.",
+        "height": 306,
+        "width": 700,
+        "color": 3
+      },
+      "id": "8c177e1f-1bbd-5e00-8588-5529a5a82d68",
+      "name": "Note 3: 3. Fail open",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        660,
+        104
+      ]
+    }
+  ],
+  "connections": {
+    "When a Signup Comes In": {
+      "main": [
+        [
+          {
+            "node": "Read the Signup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the Signup": {
+      "main": [
+        [
+          {
+            "node": "Looks Like an Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Looks Like an Email": {
+      "main": [
+        [
+          {
+            "node": "Verify the Signup Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Answer That It Is Not an Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify the Signup Email": {
+      "main": [
+        [
+          {
+            "node": "Decide Allow, Review or Block",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Answer Review While the Check Cannot Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide Allow, Review or Block": {
+      "main": [
+        [
+          {
+            "node": "Answer the App",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer the App": {
+      "main": [
+        [
+          {
+            "node": "Was It Blocked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Was It Blocked": {
+      "main": [
+        [
+          {
+            "node": "Log the Blocked Signup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nothing More to Do for Allowed Signups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer Review While the Check Cannot Run": {
+      "main": [
+        [
+          {
+            "node": "Alert That the Signup Check Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

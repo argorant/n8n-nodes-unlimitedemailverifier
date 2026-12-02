@@ -1,0 +1,254 @@
+{
+  "name": "Chat with an AI agent that verifies emails and lists with Unlimited Email Verifier",
+  "nodes": [
+    {
+      "parameters": {
+        "public": false,
+        "options": {}
+      },
+      "id": "7f656bf3-35d7-59a3-b618-ff02d1019c0b",
+      "name": "When a Chat Message Arrives",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "2a5364b0-bf25-550f-933e-46a9cfbe0196"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You help a sales team keep its lists clean. You have Unlimited Email Verifier tools.\n- For one or a few addresses, call Verify One Email per address.\n- For more than ten addresses, call Verify a List once with all of them.\n- Report the status of each address (valid, invalid, risky, unknown) and the reason in plain words.\n- Recommend to keep valid, review risky (catch_all means the domain accepts everything, role_account is a shared inbox), drop invalid and check unknown again later.\n- Never invent a result. If a tool fails, say so.\n- Every Unlimited Email Verifier plan is unlimited, so checking again is fine.",
+          "maxIterations": 15
+        }
+      },
+      "id": "927ca0a6-3822-521a-8c97-ed6615c72675",
+      "name": "Email Cleaning Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "d54b2068-b5fd-571a-86d1-fd48086dec7b",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "id": "c8f583f9-fc49-5a9d-96dd-e7d22dd282a2",
+      "name": "Remember the Conversation",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Verify one email address with Unlimited Email Verifier. Returns status, sub_status and flags.",
+        "resource": "email",
+        "operation": "verify",
+        "email": "={{ $fromAI('email', 'The email address to verify', 'string') }}"
+      },
+      "id": "d705270b-8cb1-54ef-b206-9dbd9c6a2f75",
+      "name": "Verify One Email",
+      "type": "n8n-nodes-unlimitedemailverifier.unlimitedEmailVerifierTool",
+      "typeVersion": 1,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Verify many email addresses at once with Unlimited Email Verifier. Pass them comma separated. Waits and returns one result per address.",
+        "resource": "list",
+        "operation": "verify",
+        "emails": "={{ $fromAI('emails', 'All addresses, separated by commas', 'string') }}",
+        "name": "Chat agent list",
+        "waitForResults": true,
+        "options": {
+          "maxWaitMinutes": 10
+        }
+      },
+      "id": "f0a155b1-4956-510e-96bd-e925f1ad1462",
+      "name": "Verify a List",
+      "type": "n8n-nodes-unlimitedemailverifier.unlimitedEmailVerifierTool",
+      "typeVersion": 1,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Read the Unlimited Email Verifier plan and its speed per minute.",
+        "resource": "account",
+        "operation": "get"
+      },
+      "id": "697c9141-f71e-5753-bd38-95591ee02cfe",
+      "name": "Check the Plan",
+      "type": "n8n-nodes-unlimitedemailverifier.unlimitedEmailVerifierTool",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "f68c6d50-bba3-57b4-9b99-68c688c14a35",
+      "name": "Think Before Answering",
+      "type": "@n8n/n8n-nodes-langchain.toolThink",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# AI agent that verifies emails\n\nPaste addresses into the chat and ask in plain words: \"which of these can I email?\" The agent checks them with Unlimited Email Verifier and tells you what to keep, review and drop.\n\n### Who it is for\nSDRs and founders who want a quick answer without opening another app.\n\n### Try\n- Is maya.chen@amazon.com a real mailbox?\n- Check j.ortiz@salesforce.com, priya.n@hubspot.com and info@shopify.com.\n- Here are 40 addresses from a webinar, which ones should I drop?\n\n### Set up\n1. OpenAI credential (or swap in any chat model).\n2. Unlimited Email Verifier credential on the three Unlimited Email Verifier tools.\n3. Open the chat and paste addresses.\n\n### Change it\nAdd a Google Sheets or HubSpot tool so the agent can read a list and write results back.\n\n### Community node\nThis template uses the community node **n8n-nodes-unlimitedemailverifier** (1.0.0, [npm](https://www.npmjs.com/package/n8n-nodes-unlimitedemailverifier)). On n8n Cloud and self-hosted n8n, open the nodes panel, search Unlimited Email Verifier and install it. Create a Unlimited Email Verifier API credential with a key from app.unlimitedemailverifier.com/api-keys.\n\n### About Unlimited Email Verifier\nUnlimited Email Verifier checks email addresses. Every plan is unlimited; plans differ only in speed, so checking again never costs extra. Each address comes back valid, invalid, risky or unknown with a one-word reason (sub_status) such as catch_all, role_account or mailbox_not_found.",
+        "height": 800,
+        "width": 640,
+        "color": 4
+      },
+      "id": "e5745c47-8d13-5853-9758-25825371ecbe",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Agent and tools\n\nThe agent picks the tool, single checks for a few addresses and one list for many. The system message tells it how to explain each result and what to recommend.",
+        "height": 630,
+        "width": 1420,
+        "color": 5
+      },
+      "id": "efc9a209-c3c6-532d-b50b-5eb36ece9ff3",
+      "name": "Note 1: Agent and tools",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        -160
+      ]
+    }
+  ],
+  "connections": {
+    "When a Chat Message Arrives": {
+      "main": [
+        [
+          {
+            "node": "Email Cleaning Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Email Cleaning Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remember the Conversation": {
+      "ai_memory": [
+        [
+          {
+            "node": "Email Cleaning Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify One Email": {
+      "ai_tool": [
+        [
+          {
+            "node": "Email Cleaning Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify a List": {
+      "ai_tool": [
+        [
+          {
+            "node": "Email Cleaning Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the Plan": {
+      "ai_tool": [
+        [
+          {
+            "node": "Email Cleaning Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Think Before Answering": {
+      "ai_tool": [
+        [
+          {
+            "node": "Email Cleaning Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

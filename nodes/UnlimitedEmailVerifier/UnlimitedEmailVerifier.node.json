@@ -1,0 +1,18 @@
+{
+	"node": "n8n-nodes-unlimitedemailverifier.unlimitedEmailVerifier",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Sales", "Marketing & Content", "Data & Storage"],
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://unlimitedemailverifier.com/docs"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://unlimitedemailverifier.com/docs"
+			}
+		]
+	}
+}

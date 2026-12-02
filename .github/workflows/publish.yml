@@ -1,0 +1,44 @@
+# Publishes this n8n community node package to npm on every version tag push (for example 1.0.0),
+# with an npm provenance statement, as n8n requires for verified community nodes.
+#
+# Auth: npm Trusted Publishing (OIDC) when it is set up for this package on npmjs.com, otherwise the
+# NPM_TOKEN repository secret. Provenance is signed through GitHub's OIDC token either way.
+
+name: Publish
+
+on:
+  push:
+    tags:
+      - '*.*.*'
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: 'npm ci'
+
+      - name: Test
+        run: 'npm test'
+
+      - name: Release
+        # npm run release lints, builds and publishes with NPM_CONFIG_PROVENANCE=true in CI.
+        run: |
+          [ -n "$NPM_TOKEN" ] && npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
+          npm run release
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}

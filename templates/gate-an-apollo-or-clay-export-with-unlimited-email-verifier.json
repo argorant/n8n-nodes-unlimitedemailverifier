@@ -1,0 +1,598 @@
+{
+  "name": "Gate an Apollo or Clay CSV export with Unlimited Email Verifier and get a clean file and a review file in Google Drive",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Clean a lead export",
+        "formDescription": "Upload a CSV export from Apollo, Clay or any tool. You get a clean file with valid rows and a review file with risky rows.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "CSV file",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".csv",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email column",
+              "placeholder": "Email",
+              "requiredField": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2912df86-0a6a-5340-b800-e021a0525109",
+      "name": "Upload an Export",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "bd20e4fb-4dcc-5029-9be1-3eef77a98960"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9b5aa62e-e93f-55d6-b9e2-724524a33292",
+              "name": "default_email_column",
+              "value": "Email",
+              "type": "string"
+            },
+            {
+              "id": "cc30ddc2-d996-5101-9034-10edd3b878b7",
+              "name": "drive_folder_note",
+              "value": "Pick the folder in both Google Drive nodes",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "60db7a18-60f7-5bda-b64c-a2c2d348b0ca",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "binaryPropertyName": "CSV_file",
+        "options": {
+          "headerRow": true
+        }
+      },
+      "id": "fb82554c-ee53-5ffc-919f-178b0ffb757b",
+      "name": "Read the CSV Rows",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Uses the column named in the form, else Settings, else the leftmost column whose name contains \"email\".\nconst form = $('Upload an Export').first().json;\nconst s = $('Settings').first().json;\nconst rows = $input.all().map((i) => i.json);\nconst headers = Object.keys(rows[0] ?? {});\nconst wanted = String(form['Email column'] || s.default_email_column || '').trim().toLowerCase();\nconst col = headers.find((h) => h.toLowerCase() === wanted) ?? headers.find((h) => /e-?mail/i.test(h));\nif (!col) throw new Error('No email column found. Type its name in the form.');\nreturn rows.map((row) => ({ json: { ...row, _email: String(row[col] ?? '').trim().toLowerCase() } }))\n  .filter((i) => i.json._email.includes('@'));"
+      },
+      "id": "153c3b63-2685-5c0f-a689-5965807a6305",
+      "name": "Find the Email in Each Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "list",
+        "operation": "verify",
+        "emails": "={{ $json._email }}",
+        "name": "=Export gate {{ $now.toFormat(\"yyyy-LL-dd HH:mm\") }}",
+        "waitForResults": true,
+        "options": {
+          "maxWaitMinutes": 60
+        }
+      },
+      "id": "9eb9c0bb-f725-5abe-8f74-83007ebddc84",
+      "name": "Verify the Export as One List",
+      "type": "n8n-nodes-unlimitedemailverifier.unlimitedEmailVerifier",
+      "typeVersion": 1,
+      "position": [
+        960,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Every original row keeps its columns and gets email_status and email_reason.\nconst byEmail = new Map($input.all().map((i) => [String(i.json.email).toLowerCase(), i.json]));\nreturn $('Find the Email in Each Row').all().map((i) => {\n  const { _email, ...row } = i.json;\n  const r = byEmail.get(_email) ?? { status: 'unknown', sub_status: 'no_answer' };\n  return { json: { ...row, email_status: r.status, email_reason: r.sub_status } };\n});"
+      },
+      "id": "f87f450a-fb54-5647-9fd5-83956b0ea9cd",
+      "name": "Join Results With the Original Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "77f37bac-174c-5d60-908e-c380389cde11",
+                    "leftValue": "={{ $json.email_status }}",
+                    "rightValue": "valid",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Valid"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "bac2a7cd-f8e6-55eb-b19d-02a4eff1ecf6",
+                    "leftValue": "={{ $json.email_status }}",
+                    "rightValue": "risky",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Risky"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Invalid or unknown"
+        }
+      },
+      "id": "fc07c12a-0611-5807-bd74-03c9a59137bc",
+      "name": "Split Valid, Risky and the Rest",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "fileName": "=clean-export-{{ $now.toFormat(\"yyyy-LL-dd\") }}.csv"
+        }
+      },
+      "id": "d69d2761-4243-5a25-9241-53b43ad0d075",
+      "name": "Build the Clean CSV",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1680,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "fileName": "=review-export-{{ $now.toFormat(\"yyyy-LL-dd\") }}.csv"
+        }
+      },
+      "id": "ea0da0b2-09ac-58b6-bc7f-8c88b9d9fde2",
+      "name": "Build the Review CSV",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { dropped: $input.all().length } }];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "9c97ffac-f1ff-5cbc-8c82-7d36c839ee8b",
+      "name": "Count the Dropped Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "name": "={{ $binary.data.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root"
+        },
+        "options": {}
+      },
+      "id": "6e46df3f-4277-5d9d-9168-8e5e1de8fe43",
+      "name": "Save the Clean File to Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1920,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "name": "={{ $binary.data.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root"
+        },
+        "options": {}
+      },
+      "id": "ec6814ad-50e6-5f59-bed4-1ab5a60dd5ee",
+      "name": "Save the Review File to Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "id": "54797099-438b-5ae3-9a4c-567b3357addf",
+      "name": "Wait for All Three Branches",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $('Join Results With the Original Rows').all().map((i) => i.json.email_status);\nconst n = (s) => rows.filter((x) => x === s).length;\nreturn [{ json: { total: rows.length, valid: n('valid'), risky: n('risky'), dropped: rows.length - n('valid') - n('risky') } }];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "afd66e91-c366-55fb-9bd0-581b5102a6ae",
+      "name": "Summarize the Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Your export is clean",
+        "completionMessage": "={{ $json.total }} rows checked. {{ $json.valid }} valid rows are in the clean file, {{ $json.risky }} risky rows in the review file, {{ $json.dropped }} rows were dropped. Both files are in Google Drive.",
+        "options": {}
+      },
+      "id": "057d32e6-a1a1-594c-b10b-e509a6091d44",
+      "name": "Show the Result",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        2640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "The export could not be checked",
+        "completionMessage": "={{ $json.error }}",
+        "options": {}
+      },
+      "id": "d14be480-16fe-5fee-a016-eb40647f76c0",
+      "name": "Show the Error",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        1200,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# Gate an Apollo or Clay export\n\nUpload a lead export and get back a clean CSV with only valid rows, plus a review CSV with risky rows. Nothing reaches your sending tool before Unlimited Email Verifier has checked it.\n\n### Who it is for\nTeams that build lists in Apollo, Clay or any data tool and load them into a sequencer.\n\n### How it works\n1. Open the form URL and upload the CSV.\n2. Every row's email goes to Unlimited Email Verifier as one list.\n3. Results are joined back to the full rows (two new columns: email_status, email_reason).\n4. Valid rows and risky rows are saved as two CSV files in Google Drive.\n5. The form shows the counts.\n\n### Set up\n1. Unlimited Email Verifier credential.\n2. Google Drive credential; pick the folder in both Drive nodes.\n3. Activate the workflow and open the form's production URL.\n\n### Limits\nOne list takes up to 200,000 rows. The Unlimited Email Verifier node waits until the list is done, up to the Max Wait in its options.\n\n### Community node\nThis template uses the community node **n8n-nodes-unlimitedemailverifier** (1.0.0, [npm](https://www.npmjs.com/package/n8n-nodes-unlimitedemailverifier)). On n8n Cloud and self-hosted n8n, open the nodes panel, search Unlimited Email Verifier and install it. Create a Unlimited Email Verifier API credential with a key from app.unlimitedemailverifier.com/api-keys.\n\n### About Unlimited Email Verifier\nUnlimited Email Verifier checks email addresses. Every plan is unlimited; plans differ only in speed, so checking again never costs extra. Each address comes back valid, invalid, risky or unknown with a one-word reason (sub_status) such as catch_all, role_account or mailbox_not_found.",
+        "height": 800,
+        "width": 640,
+        "color": 4
+      },
+      "id": "299e32c7-a391-50d0-a945-345cd92c5581",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Upload and read\n\nThe form takes the CSV. The email column is found by the name you type, by Settings, or by a column whose name contains \"email\".",
+        "height": 306,
+        "width": 940,
+        "color": 7
+      },
+      "id": "81408130-fce9-57dc-8343-9bb8904c7009",
+      "name": "Note 1: 1. Upload and read",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -136
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Verify as one list\n\nEvery address goes to Unlimited Email Verifier in one list. Results are joined back to the original rows, so no column of the export is lost.",
+        "height": 306,
+        "width": 700,
+        "color": 5
+      },
+      "id": "9fa6b36b-5cca-5c69-a514-b2f02dd4f75d",
+      "name": "Note 2: 2. Verify as one list",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        -136
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Files and answer\n\nValid rows become the clean file, risky rows the review file, both saved to Google Drive. The form shows the counts when all branches are done.",
+        "height": 730,
+        "width": 1180,
+        "color": 3
+      },
+      "id": "10649de0-6f20-5139-9ce0-1c62a502839f",
+      "name": "Note 3: 3. Files and answer",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1620,
+        -360
+      ]
+    }
+  ],
+  "connections": {
+    "Upload an Export": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Read the CSV Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the CSV Rows": {
+      "main": [
+        [
+          {
+            "node": "Find the Email in Each Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find the Email in Each Row": {
+      "main": [
+        [
+          {
+            "node": "Verify the Export as One List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify the Export as One List": {
+      "main": [
+        [
+          {
+            "node": "Join Results With the Original Rows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show the Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Join Results With the Original Rows": {
+      "main": [
+        [
+          {
+            "node": "Split Valid, Risky and the Rest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Valid, Risky and the Rest": {
+      "main": [
+        [
+          {
+            "node": "Build the Clean CSV",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build the Review CSV",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Count the Dropped Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the Clean CSV": {
+      "main": [
+        [
+          {
+            "node": "Save the Clean File to Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the Review CSV": {
+      "main": [
+        [
+          {
+            "node": "Save the Review File to Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save the Clean File to Drive": {
+      "main": [
+        [
+          {
+            "node": "Wait for All Three Branches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save the Review File to Drive": {
+      "main": [
+        [
+          {
+            "node": "Wait for All Three Branches",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Count the Dropped Rows": {
+      "main": [
+        [
+          {
+            "node": "Wait for All Three Branches",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Wait for All Three Branches": {
+      "main": [
+        [
+          {
+            "node": "Summarize the Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize the Run": {
+      "main": [
+        [
+          {
+            "node": "Show the Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

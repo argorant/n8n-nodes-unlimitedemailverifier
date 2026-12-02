@@ -1,0 +1,455 @@
+{
+  "name": "Clean a Google Sheet of leads every night with Unlimited Email Verifier and write status back",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 2
+            }
+          ]
+        }
+      },
+      "id": "8bb46ffd-7e40-55ed-87db-c6ebe40dd9fe",
+      "name": "Every Night at 2 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4ae8b59e-e749-59a6-abca-a36d2441bd3e",
+              "name": "email_column",
+              "value": "email",
+              "type": "string"
+            },
+            {
+              "id": "bc628cee-cb41-508c-9ef5-0d2fef52a70f",
+              "name": "recheck_after_days",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "b1dca145-4fce-5d70-948c-8413b65d72e6",
+              "name": "list_name",
+              "value": "Nightly sheet clean",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2315cf13-acaa-542b-aaba-6b8ee6ef9a38",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "options": {}
+      },
+      "id": "6b16a528-b73c-5835-8e62-3ca3507cb229",
+      "name": "Read All Rows",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        0
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// New rows (no status yet) and rows last checked longer ago than recheck_after_days.\nconst s = $('Settings').first().json;\nconst cutoff = Date.now() - Number(s.recheck_after_days) * 86400000;\nconst out = [];\nfor (const item of $input.all()) {\n  const r = item.json;\n  const email = String(r[s.email_column] ?? '').trim().toLowerCase();\n  if (!email || !email.includes('@')) continue;\n  const checked = r.checked_at ? Date.parse(r.checked_at) : NaN;\n  if (r.status && Number.isFinite(checked) && checked > cutoff) continue;\n  out.push({ json: { row_number: r.row_number, email } });\n}\nreturn out;"
+      },
+      "id": "f8c0fc43-dbd0-53b0-a075-8a5bcc3648b4",
+      "name": "Pick Rows to Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "49a4a675-ab68-5cdd-9f0c-dac3dcc412e7",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "96d1c1ae-ee0e-586a-9b49-aa4e94cbaaab",
+      "name": "Any Rows to Check",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "list",
+        "operation": "verify",
+        "emails": "={{ $json.email }}",
+        "name": "={{ $('Settings').first().json.list_name }} {{ $now.toFormat('yyyy-LL-dd') }}",
+        "waitForResults": true,
+        "options": {
+          "maxWaitMinutes": 120,
+          "pollSeconds": 30
+        }
+      },
+      "id": "f519514d-b4f5-56c4-a49d-ce9eaf7bb147",
+      "name": "Verify the Rows as One List",
+      "type": "n8n-nodes-unlimitedemailverifier.unlimitedEmailVerifier",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// One result per address; the same address can sit in several rows, so every row gets its result.\nconst rows = $('Pick Rows to Check').all().map((i) => i.json);\nconst byEmail = new Map($input.all().map((i) => [String(i.json.email).toLowerCase(), i.json]));\nconst now = new Date().toISOString();\nreturn rows.filter((r) => byEmail.has(r.email)).map((r) => {\n  const res = byEmail.get(r.email);\n  return { json: { row_number: r.row_number, status: res.status, sub_status: res.sub_status, checked_at: now } };\n});"
+      },
+      "id": "f2de4c83-939a-5865-89fb-6ddfd0f5c80c",
+      "name": "Match Results to Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "9a9d7f4f-ea16-5a3c-8179-8d30b9ab8776",
+      "name": "Write Status Back to the Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const counts = { valid: 0, risky: 0, invalid: 0, unknown: 0 };\nfor (const i of $('Match Results to Rows').all()) counts[i.json.status] = (counts[i.json.status] ?? 0) + 1;\nconst total = Object.values(counts).reduce((a, b) => a + b, 0);\nreturn [{ json: { total, ...counts } }];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "c1c32db8-663a-5c22-800a-0ec2020de551",
+      "name": "Count Tonight's Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "=Sheet clean done: {{ $json.total }} rows checked. Valid {{ $json.valid }}, risky {{ $json.risky }}, invalid {{ $json.invalid }}, unknown {{ $json.unknown }}. Status and sub_status are in the sheet.",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "c2d4cb5f-c4b6-518f-8f0e-c7d0df7eeb59",
+      "name": "Post the Nightly Summary",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "=The nightly sheet clean stopped: {{ $json.error }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "c467d990-0c91-58fd-af17-a523bf9220b4",
+      "name": "Alert That the Nightly Clean Failed",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1440,
+        240
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "92d147a4-5f9d-500d-9a08-8edfb9a25910",
+      "name": "Nothing New Tonight",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# Clean a Google Sheet every night\n\nEvery night Unlimited Email Verifier verifies the new rows of your lead sheet, re-checks old ones, and writes the result into the sheet.\n\n### Who it is for\nAnyone who collects leads in Google Sheets and wants a status column they can filter on.\n\n### How it works\n1. At 2 AM the sheet is read.\n2. Rows without a status, or checked longer ago than recheck_after_days, are picked.\n3. They go to Unlimited Email Verifier as one list; the node waits for the results.\n4. status, sub_status and checked_at are written into each row.\n5. Slack gets the counts.\n\n### Set up\n1. Add three columns to your sheet, status, sub_status and checked_at.\n2. Google Sheets credential; pick the same document and tab in both Sheets nodes.\n3. In Settings, set the name of your email column.\n4. Unlimited Email Verifier and Slack credentials.\n\n### Notes\nThe same address in several rows is checked once and written into every row. Large sheets are fine, one list takes up to 200,000 addresses.\n\n### Community node\nThis template uses the community node **n8n-nodes-unlimitedemailverifier** (1.0.0, [npm](https://www.npmjs.com/package/n8n-nodes-unlimitedemailverifier)). On n8n Cloud and self-hosted n8n, open the nodes panel, search Unlimited Email Verifier and install it. Create a Unlimited Email Verifier API credential with a key from app.unlimitedemailverifier.com/api-keys.\n\n### About Unlimited Email Verifier\nUnlimited Email Verifier checks email addresses. Every plan is unlimited; plans differ only in speed, so checking again never costs extra. Each address comes back valid, invalid, risky or unknown with a one-word reason (sub_status) such as catch_all, role_account or mailbox_not_found.",
+        "height": 800,
+        "width": 640,
+        "color": 4
+      },
+      "id": "266c002a-43d0-5b4e-813b-540d3ba1e5f3",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Find the rows that need a check\n\nReads the whole sheet and keeps rows without a status, plus rows checked more than recheck_after_days ago. Every plan is unlimited, so the monthly re-check costs nothing extra.",
+        "height": 330,
+        "width": 1180,
+        "color": 7
+      },
+      "id": "1693d84f-4f2c-5ecb-8f79-5500db1daf20",
+      "name": "Note 1: 1. Find the rows that need a check",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Verify as one list and write back\n\nAll picked rows go to Unlimited Email Verifier as one list. The node waits until it is done, then the results are matched to their rows and written into the status, sub_status and checked_at columns.",
+        "height": 330,
+        "width": 700,
+        "color": 5
+      },
+      "id": "acc830e9-dd17-588a-8d79-5864d8dc5367",
+      "name": "Note 2: 2. Verify as one list and write back",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1140,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Report\n\nSlack gets tonight's counts. If the list fails, Slack gets the error and the sheet stays as it was.",
+        "height": 546,
+        "width": 1180,
+        "color": 3
+      },
+      "id": "c8c29a2d-82d5-542f-aeb6-ea30760d0df8",
+      "name": "Note 3: 3. Report",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1140,
+        -136
+      ]
+    }
+  ],
+  "connections": {
+    "Every Night at 2 AM": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Read All Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read All Rows": {
+      "main": [
+        [
+          {
+            "node": "Pick Rows to Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Rows to Check": {
+      "main": [
+        [
+          {
+            "node": "Any Rows to Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Rows to Check": {
+      "main": [
+        [
+          {
+            "node": "Verify the Rows as One List",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nothing New Tonight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify the Rows as One List": {
+      "main": [
+        [
+          {
+            "node": "Match Results to Rows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert That the Nightly Clean Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Results to Rows": {
+      "main": [
+        [
+          {
+            "node": "Write Status Back to the Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Status Back to the Sheet": {
+      "main": [
+        [
+          {
+            "node": "Count Tonight's Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count Tonight's Results": {
+      "main": [
+        [
+          {
+            "node": "Post the Nightly Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

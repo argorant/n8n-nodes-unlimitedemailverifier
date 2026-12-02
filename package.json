@@ -1,0 +1,69 @@
+{
+  "name": "n8n-nodes-unlimitedemailverifier",
+  "version": "1.0.0",
+  "description": "Verify one email or a whole list in n8n with Unlimited Email Verifier. Every plan is unlimited, plans differ only in speed. Works in workflows and as an AI agent tool.",
+  "license": "MIT",
+  "homepage": "https://unlimitedemailverifier.com",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "unlimited-email-verifier",
+    "email-verification",
+    "email-validation",
+    "email-checker",
+    "bulk-email-verification",
+    "list-cleaning",
+    "lead-generation",
+    "ai-agent"
+  ],
+  "author": {
+    "name": "Unlimited",
+    "email": "support@argorant.com",
+    "url": "https://unlimitedemailverifier.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/argorant/n8n-nodes-unlimitedemailverifier.git"
+  },
+  "bugs": {
+    "url": "https://github.com/argorant/n8n-nodes-unlimitedemailverifier/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "n8n-node build",
+    "build:watch": "tsc --watch",
+    "dev": "n8n-node dev",
+    "lint": "n8n-node lint",
+    "lint:fix": "n8n-node lint --fix",
+    "release": "n8n-node release",
+    "prepublishOnly": "n8n-node prerelease",
+    "test": "npm run build && node --test test/*.test.js"
+  },
+  "files": [
+    "dist",
+    "!dist/templates",
+    "!dist/tsconfig.tsbuildinfo"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": [
+      "dist/credentials/UnlimitedEmailVerifierApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/UnlimitedEmailVerifier/UnlimitedEmailVerifier.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@n8n/node-cli": "0.57.4",
+    "eslint": "9.32.0",
+    "prettier": "3.6.2",
+    "release-it": "^21.1.0",
+    "typescript": "5.9.2"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}
