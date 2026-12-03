@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-unlimitedemailverifier",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Verify one email or a whole list in n8n with Unlimited Email Verifier. Every plan is unlimited, plans differ only in speed. Works in workflows and as an AI agent tool.",
   "license": "MIT",
   "homepage": "https://unlimitedemailverifier.com",
@@ -18,7 +18,7 @@
   ],
   "author": {
     "name": "Unlimited",
-    "email": "support@argorant.com",
+    "email": "dev@argorant.com",
     "url": "https://unlimitedemailverifier.com"
   },
   "repository": {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 (2026-12-03)
+
+- Package contact email updated. No change to the node.
+
 ## 1.0.0 (2026-12-01)
 
 Initial public version.
